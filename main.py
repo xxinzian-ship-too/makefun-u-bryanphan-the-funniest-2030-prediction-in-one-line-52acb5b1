@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""The Funniest 2030 Prediction in One Line - make.fun program/v1 entry.
+"""The Funniest 2030 Prediction in One Line - make.fun entry.
 
-Writes one text to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt
-for local checks). Runs on Python 3.13, standard library only; no network.
-The text is validated against the competition gate BEFORE anything is
-written: a missing/blank text or a text over the character limit fails
-loudly (a clear message and a non-zero exit) instead of leaving a bad
-file behind a success exit code.
+Writes the entry text to entry.txt in $MAKEFUN_OUTPUT_DIR (default
+/output). The text is checked against the competition gate before
+anything is written, so a bad text fails loudly instead of leaving
+a bad file behind a success exit code. Standard library only.
 """
 import os
 import sys
@@ -15,21 +13,17 @@ from pathlib import Path
 TEXT = 'By 2030, your fridge will order milk, judge your leftovers, and still pretend it has never seen that cake.'
 MAX_CHARS = 160
 MAX_WORDS = None
-OUT_NAME = "entry.txt"
-MARKERS = ()
+OUT_NAME = "entry.txt"  # handwritten dec17
 
 
-def gate_error(text: str) -> str | None:
-    """Return an error message if text fails the competition gate, else None."""
+def gate_error(text):
+    """Return an error message if text fails the gate, else None."""
     if not text.strip():
         return "gate: text is empty or only whitespace"
     if len(text) > MAX_CHARS:
         return f"gate: text is {len(text)} characters, over the {MAX_CHARS} limit"
     if MAX_WORDS is not None and len(text.split()) > MAX_WORDS:
         return f"gate: text is {len(text.split())} words, over the {MAX_WORDS} limit"
-    for marker in MARKERS:
-        if marker not in text:
-            return f"gate: text is missing required element {marker!r}"
     try:
         text.encode("utf-8")
     except UnicodeEncodeError as exc:
@@ -37,8 +31,8 @@ def gate_error(text: str) -> str | None:
     return None
 
 
-def write_entry(text: str, out_dir: str) -> int:
-    """Write text plus a trailing newline to out_dir/entry.txt, then verify it."""
+def write_entry(text, out_dir):
+    """Write text plus a trailing newline, then verify the bytes."""
     path = Path(out_dir) / OUT_NAME
     tmp_path = path.with_suffix(".txt.tmp")
     try:
@@ -53,22 +47,19 @@ def write_entry(text: str, out_dir: str) -> int:
         except OSError:
             pass
         return 1
-    with open(path, encoding="utf-8", newline="\n") as f:
-        written = f.read()
-    if written != text + "\n":
+    if path.read_bytes() != (text + "\n").encode("utf-8"):
         print(f"error: wrote {path} but contents do not match", file=sys.stderr)
         return 1
     print(f"wrote {path} ({len(text)} characters)")
     return 0
 
 
-def main() -> int:
+def main():
     error = gate_error(TEXT)
     if error is not None:
         print(error, file=sys.stderr)
         return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    return write_entry(TEXT, out_dir)
+    return write_entry(TEXT, os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
 
 
 if __name__ == "__main__":
